@@ -3,6 +3,7 @@
 
 import type * as TS from 'typescript'
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { createRequire } from 'node:module'
 import { dirname, relative, resolve } from 'node:path'
 import { emitFile, schemaName, type FileOutput } from './emit.js'
 import { resolveGenOptions, type GenOptions } from './options.js'
@@ -11,12 +12,22 @@ import { readSource } from './source.js'
 
 export type GenResult = { readonly out: string; readonly text: string; readonly types: readonly string[]; readonly errors: readonly string[] }
 
-async function load<T>(name: string): Promise<T> {
+const MISSING = 'imm-harness gen needs ts-to-zod: npm i -D ts-to-zod'
+
+async function loadTsToZod() {
   try {
-    return (await import(name)) as T
+    return await import('ts-to-zod')
   } catch {
-    throw new Error(`imm-harness gen needs ${name}: npm i -D typescript ts-to-zod`)
+    throw new Error(MISSING)
   }
+}
+
+// The TypeScript ts-to-zod itself runs on, so the project's own version (e.g. TS 7, which has no JS compiler API)
+// doesn't matter.
+function loadTypeScript(): typeof TS {
+  const require = createRequire(import.meta.resolve('ts-to-zod'))
+  const ts = require('typescript') as typeof TS & { default?: typeof TS }
+  return ts.ScriptTarget ? ts : ts.default!
 }
 
 const ZOD_IMPORT = /^import\s+\{\s*z\s*\}\s+from\s+["']zod["'];?\s*$/
@@ -34,8 +45,8 @@ function importPathOf(out: string, file: string, extension: string) {
 
 export async function generateSchemas(input: Partial<GenOptions> = {}): Promise<GenResult> {
   const options = resolveGenOptions(input)
-  const ts = (await load<{ default: typeof TS }>('typescript')).default
-  const { generate } = await load<typeof import('ts-to-zod')>('ts-to-zod')
+  const { generate } = await loadTsToZod()
+  const ts = loadTypeScript()
   const out = resolve(options.root, options.out)
   const errors: string[] = []
   const seen = new Map<string, string>()

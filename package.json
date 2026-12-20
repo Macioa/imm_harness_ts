@@ -1,6 +1,6 @@
 {
   "name": "imm_harness_ts",
-  "version": "2.0.0",
+  "version": "2.0.1",
   "private": true,
   "description": "A typed, functional LLM tool-loop harness. Tool args are plain TS types, with schemas generated through ts-to-zod.",
   "type": "module",
@@ -50,7 +50,6 @@
   "peerDependencies": {
     "@langchain/core": ">=1",
     "ts-to-zod": ">=5",
-    "typescript": ">=5",
     "unplugin": ">=2"
   },
   "peerDependenciesMeta": {
@@ -58,9 +57,6 @@
       "optional": true
     },
     "ts-to-zod": {
-      "optional": true
-    },
-    "typescript": {
       "optional": true
     },
     "unplugin": {

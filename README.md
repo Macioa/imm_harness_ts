@@ -7,7 +7,7 @@ generated for you, so you never write a schema.
 
 ```
 npm i github:Macioa/imm_harness_ts
-npm i -D typescript ts-to-zod        # the schema generator
+npm i -D ts-to-zod                   # the schema generator (brings its own TypeScript)
 npm i -D unplugin                    # only for the bundler plugin
 ```
 
