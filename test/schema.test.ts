@@ -16,8 +16,12 @@ describe('tools from generated schemas', () => {
     expect(weather.examplePrompt).toBe('Is it raining in Lisbon?')
     expect(weather.args.jsonSchema).toMatchObject({
       required: ['city', 'days'],
-      properties: { city: { type: 'string', description: 'The city name' }, days: { minimum: 1 }, units: { anyOf: [{ const: 'c' }, { const: 'f' }] } }
+      properties: { city: { type: 'string', description: 'The city name' }, days: { minimum: 1 }, units: { type: 'string', enum: ['c', 'f'], description: 'Temperature units' } }
     })
+  })
+
+  it('writes no const or literal anyOf, which some providers reject', () => {
+    expect(JSON.stringify(weather.args.jsonSchema)).not.toMatch(/"const"|"anyOf"/)
   })
 
   it('validates the model args against the schema', async () => {
