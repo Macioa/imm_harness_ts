@@ -2,7 +2,7 @@
 // Returns the reply and the call state, which the caller threads into its next call.
 
 import type { ModelReply, ModelRequest } from '../../types/messages.js'
-import { classifyError, ModelError } from '../../connections/errors.js'
+import { classifyError, markKind } from '../../connections/errors.js'
 import { recordModelCall, toModelCallRecord, type ModelCallOutcome, type ModelCallStart } from '../../model/logs.js'
 import type { RunEnv } from '../env.js'
 import { backupForced, cooldown } from './cooldown.js'
@@ -16,10 +16,6 @@ function log(env: RunEnv, start: ModelCallStart, outcome: ModelCallOutcome) {
   env.store.update(recordModelCall(record, env.settings.modelCallLog))
   env.events.onModelCall(record)
 }
-
-// A failure classified as anything but fatal leaves as a ModelError, so failure handling can tell its kind.
-const normalized = (error: unknown, kind: ModelError['kind']) =>
-  kind === 'fatal' || error instanceof ModelError ? error : new ModelError(kind, (error as Error)?.message ?? String(error), { cause: error })
 
 export async function callModel(request: ModelRequest, env: RunEnv, state: CallState, retriesLeft = env.settings.retries): Promise<CallResult> {
   if (env.connections[activeConnection(state, backupForced(env))]?.rateLimited) await rateGate(env)
@@ -38,11 +34,13 @@ export async function callModel(request: ModelRequest, env: RunEnv, state: CallS
     if (env.signal.aborted) throw error
     log(env, start, { error })
     const kind = (connection.classify ?? classifyError)(error)
+    // The error leaves as thrown; failure handling reads its kind from here.
+    markKind(error, kind)
     const next = env.connections[index + 1]
     const locked = Boolean(connection.rateLimited && env.rateLimiter?.isLocked?.(Date.now()))
     switch (failureStep({ kind, retriesLeft, hasNext: Boolean(next), aborted: env.signal.aborted, locked })) {
       case 'throw':
-        throw normalized(error, kind)
+        throw error
       case 'retry':
         if (kind === 'unavailable') await cooldown(env.settings.unavailableWaitMs, env)
         return callModel(request, env, { connection: index }, retriesLeft - 1)

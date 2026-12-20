@@ -2,7 +2,7 @@
 // Anything else is rethrown.
 
 import type { FailureRule } from '../types/config.js'
-import { isModelError } from '../connections/errors.js'
+import { kindOf } from '../connections/errors.js'
 import type { RunEnv } from './env.js'
 
 export type Failure = { readonly kind: 'rule'; readonly rule: FailureRule } | { readonly kind: 'usage_limit' } | { readonly kind: 'other' }
@@ -10,7 +10,7 @@ export type Failure = { readonly kind: 'rule'; readonly rule: FailureRule } | { 
 export function failureOf(error: unknown, rules: readonly FailureRule[]): Failure {
   const rule = rules.find(({ match }) => match(error))
   if (rule) return { kind: 'rule', rule }
-  if (isModelError(error, 'usage_limit')) return { kind: 'usage_limit' }
+  if (kindOf(error) === 'usage_limit') return { kind: 'usage_limit' }
   return { kind: 'other' }
 }
 

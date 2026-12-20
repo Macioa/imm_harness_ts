@@ -75,6 +75,15 @@ describe('retries and backup LLM', () => {
     expect(onUndelivered.mock.calls[0]?.[0].reason).toBe('data_access')
   })
 
+  it("a connection's own error classes reach the caller unchanged", async () => {
+    class Busy extends Error {}
+    const onUsageLimit = vi.fn()
+    const primary = fakeConnection('p', [new Busy('quota')], { classify: e => (e instanceof Busy ? 'usage_limit' : 'fatal') })
+    const error = await createHarness({ connections: [primary.connection], events: { onUsageLimit } }).run('q').catch(e => e)
+    expect(error).toBeInstanceOf(Busy)
+    expect(onUsageLimit).toHaveBeenCalledWith(error)
+  })
+
   it('failureStep is pure', () => {
     const base = { kind: 'timeout' as const, retriesLeft: 0, hasNext: true, aborted: false, locked: false }
     expect(failureStep(base)).toBe('fallback')

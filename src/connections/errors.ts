@@ -26,3 +26,15 @@ export function classifyError(error: unknown): ErrorKind {
 }
 
 export const RETRYABLE: ReadonlySet<ErrorKind> = new Set(['timeout', 'unavailable'])
+
+// The kind each failed call was classified as, keyed by the error itself, so a connection's own error classes reach
+// the caller unchanged.
+const kinds = new WeakMap<object, ErrorKind>()
+
+export const markKind = (error: unknown, kind: ErrorKind) => {
+  if (typeof error === 'object' && error !== null) kinds.set(error, kind)
+}
+
+// A failed call's kind: as its connection classified it, else classifyError.
+export const kindOf = (error: unknown): ErrorKind =>
+  (typeof error === 'object' && error !== null && kinds.get(error)) || classifyError(error)
