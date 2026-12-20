@@ -1,6 +1,6 @@
 {
   "name": "imm_harness_ts",
-  "version": "0.1.0",
+  "version": "1.0.0",
   "private": true,
   "description": "A typed, functional LLM tool-loop harness with pluggable model connections, retries, rate gating and backup LLMs.",
   "type": "module",
@@ -8,13 +8,26 @@
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
   "exports": {
-    ".": { "types": "./dist/index.d.ts", "import": "./dist/index.js" },
-    "./server": { "types": "./dist/server/index.d.ts", "import": "./dist/server/index.js" },
-    "./langchain": { "types": "./dist/langchain/index.d.ts", "import": "./dist/langchain/index.js" }
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    },
+    "./server": {
+      "types": "./dist/server/index.d.ts",
+      "import": "./dist/server/index.js"
+    },
+    "./langchain": {
+      "types": "./dist/langchain/index.d.ts",
+      "import": "./dist/langchain/index.js"
+    }
   },
-  "files": ["dist"],
+  "files": [
+    "dist"
+  ],
   "sideEffects": false,
-  "engines": { "node": ">=20" },
+  "engines": {
+    "node": ">=20"
+  },
   "scripts": {
     "build": "tsc -p tsconfig.build.json",
     "prepare": "npm run build",
@@ -26,7 +39,9 @@
     "zod": ">=4"
   },
   "peerDependenciesMeta": {
-    "@langchain/core": { "optional": true }
+    "@langchain/core": {
+      "optional": true
+    }
   },
   "devDependencies": {
     "@langchain/core": "^1.3.2",
