@@ -40,9 +40,15 @@ export function createChatHandler(config: ChatHandlerConfig): (req: Request) => 
     const signal = AbortSignal.any([req.signal, AbortSignal.timeout(timeoutMs)])
     const refused = await admit(req, adapter, signal)
     if (refused) return refused
+    const { provider: _, ...request } = body
+    let prepared: unknown
     try {
-      const { provider: _, ...request } = body
-      const reply = await adapter.invoke(request, signal)
+      prepared = adapter.prepare?.(request)
+    } catch (error) {
+      return errorResponse((error as Error).message, source, STATUS.error)
+    }
+    try {
+      const reply = await adapter.invoke(request, signal, prepared)
       config.onReply?.(reply, adapter)
       return Response.json(reply)
     } catch (error) {

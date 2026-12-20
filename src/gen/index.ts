@@ -14,9 +14,9 @@ export type GenResult = { readonly out: string; readonly text: string; readonly 
 
 const MISSING = 'imm-harness gen needs ts-to-zod: npm i -D ts-to-zod'
 
-async function loadTsToZod() {
+const resolveTsToZod = () => {
   try {
-    return await import('ts-to-zod')
+    return import.meta.resolve('ts-to-zod')
   } catch {
     throw new Error(MISSING)
   }
@@ -25,9 +25,27 @@ async function loadTsToZod() {
 // The TypeScript ts-to-zod itself runs on, so the project's own version (e.g. TS 7, which has no JS compiler API)
 // doesn't matter.
 function loadTypeScript(): typeof TS {
-  const require = createRequire(import.meta.resolve('ts-to-zod'))
-  const ts = require('typescript') as typeof TS & { default?: typeof TS }
+  const ts = createRequire(resolveTsToZod())('typescript') as typeof TS & { default?: typeof TS }
   return ts.ScriptTarget ? ts : ts.default!
+}
+
+// ts-to-zod's tsutils takes typescript as a peer, so a hoisted tsutils finds the project's TypeScript. Where that
+// one has no compiler API, its require is pointed at ts-to-zod's. Only the gen process is affected.
+function alignTsutils(ts: typeof TS) {
+  const fromTsToZod = createRequire(resolveTsToZod())
+  try {
+    const path = createRequire(fromTsToZod.resolve('tsutils')).resolve('typescript')
+    const cache = createRequire(import.meta.url).cache
+    const cached = cache[path]?.exports as { SyntaxKind?: unknown } | undefined
+    if (!cached?.SyntaxKind) cache[path] = { id: path, filename: path, loaded: true, exports: ts } as unknown as NodeJS.Module
+  } catch {
+    // no separate tsutils: nothing to align
+  }
+}
+
+async function loadTsToZod(ts: typeof TS) {
+  alignTsutils(ts)
+  return import('ts-to-zod')
 }
 
 const ZOD_IMPORT = /^import\s+\{\s*z\s*\}\s+from\s+["']zod["'];?\s*$/
@@ -45,8 +63,8 @@ function importPathOf(out: string, file: string, extension: string) {
 
 export async function generateSchemas(input: Partial<GenOptions> = {}): Promise<GenResult> {
   const options = resolveGenOptions(input)
-  const { generate } = await loadTsToZod()
   const ts = loadTypeScript()
+  const { generate } = await loadTsToZod(ts)
   const out = resolve(options.root, options.out)
   const errors: string[] = []
   const seen = new Map<string, string>()

@@ -8,7 +8,11 @@ export type ServerAdapter = {
   readonly rateLimited?: boolean
   // A message if the adapter can't run (e.g. a missing API key); checked before admission.
   readonly unavailable?: () => string | undefined
-  invoke(request: ModelRequest, signal: AbortSignal): Promise<ModelReply>
+  // The work before the provider is reached (binding tools, converting messages), done after admission. A
+  // failure here is the server's own (tagged with the handler's source), not the provider's.
+  prepare?(request: ModelRequest): unknown
+  // prepared: what prepare returned, if the adapter has one.
+  invoke(request: ModelRequest, signal: AbortSignal, prepared?: unknown): Promise<ModelReply>
   status(error: unknown): number | undefined
 }
 

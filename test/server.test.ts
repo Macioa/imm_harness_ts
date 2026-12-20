@@ -38,6 +38,14 @@ describe('createChatHandler', () => {
     expect((await res.json()).timeout).toBe(true)
   })
 
+  it('a failed prepare is the server's own 500, and the provider is never called', async () => {
+    const invoke = async () => reply()
+    const bad = adapter(invoke, { prepare: () => { throw new Error('bad tool') } })
+    const res = await createChatHandler({ adapters: { fake: bad }, defaultAdapter: 'fake' })(post({ messages: [] }))
+    expect(res.status).toBe(500)
+    expect(await res.json()).toEqual({ error: 'bad tool', source: 'server', timeout: false })
+  })
+
   it('admit can refuse', async () => {
     const handler = createChatHandler({ adapters: { fake: adapter(async () => reply()) }, defaultAdapter: 'fake', admit: async () => new Response('no', { status: 401 }) })
     expect((await handler(post({ messages: [] }))).status).toBe(401)

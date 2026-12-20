@@ -1,6 +1,6 @@
 {
   "name": "imm_harness_ts",
-  "version": "2.0.1",
+  "version": "2.0.2",
   "private": true,
   "description": "A typed, functional LLM tool-loop harness. Tool args are plain TS types, with schemas generated through ts-to-zod.",
   "type": "module",

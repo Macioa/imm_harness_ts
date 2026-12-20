@@ -38,15 +38,22 @@ function bind(model: BaseChatModel, { tools, toolChoice }: ModelRequest) {
 }
 
 export function langchainAdapter(options: LangchainAdapterOptions): ServerAdapter {
+  // The model with its tools bound and the messages in LangChain's classes: a bad tool or message throws here.
+  const prepare = (request: ModelRequest) => ({
+    model: bind(options.create(), request),
+    messages: mapStoredMessagesToChatMessages(request.messages as unknown as StoredMessage[])
+  })
+  type Prepared = ReturnType<typeof prepare>
   return {
     name: options.name,
     model: options.model,
     rateLimited: options.rateLimited ?? false,
     unavailable: options.unavailable,
     status: options.status ?? defaultStatus,
-    async invoke(request, signal) {
-      const messages = mapStoredMessagesToChatMessages(request.messages as unknown as StoredMessage[])
-      const message = (await bind(options.create(), request).invoke(messages, { signal })) as AIMessageChunk
+    prepare,
+    async invoke(request, signal, prepared) {
+      const { model, messages } = (prepared as Prepared | undefined) ?? prepare(request)
+      const message = (await model.invoke(messages, { signal })) as AIMessageChunk
       return toReply(message, options.model)
     }
   }
