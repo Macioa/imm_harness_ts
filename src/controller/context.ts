@@ -1,7 +1,7 @@
 // reset_context: drop the context and start a new one with the memory and the state keys the model picks through
 // a forced select_keys call.
 
-import { z } from 'zod'
+import { fromZod, z } from '../schema/zod.js'
 import type { Context, ToolCall } from '../types/messages.js'
 import { runKeys, runValues } from '../model/run.js'
 import { toToolSpec } from '../model/tools/spec.js'
@@ -16,7 +16,7 @@ const selectTool = (keys: readonly string[], env: RunEnv) =>
   toToolSpec({
     name: SELECT_KEYS,
     description: env.prompts.tools.select_keys,
-    args: z.object({ keys: z.array(z.enum(keys as [string, ...string[]])).describe(env.prompts.args.keys) })
+    args: fromZod(z.object({ keys: z.array(z.enum(keys as [string, ...string[]])).describe(env.prompts.args.keys) }))
   })
 
 const readKeys = (call: ToolCall | undefined): string[] => (Array.isArray(call?.args.keys) ? call.args.keys.filter(key => typeof key === 'string') : [])

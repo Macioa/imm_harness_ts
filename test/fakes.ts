@@ -1,4 +1,4 @@
-import { z } from 'zod'
+import './fixtures/imm-harness.schemas.js'
 import { defineTool, ModelError, type ModelConnection, type ModelReply, type ModelRequest, type ToolCall } from '../src/index.js'
 
 export type Step = ModelReply | Error | ((request: ModelRequest) => ModelReply | Error)
@@ -37,20 +37,16 @@ export const timeout = () => new ModelError('timeout', 'timed out')
 export const unavailable = () => new ModelError('unavailable', 'overloaded')
 export const usageLimit = () => new ModelError('usage_limit', 'usage limit')
 
-export const echo = defineTool({
+export const echo = defineTool('EchoArgs', {
   name: 'echo',
-  description: 'echoes',
-  args: z.object({ text: z.string() }),
   run: async ({ text }) => text.toUpperCase()
 })
 
 export class DataAccessError extends Error {}
 
 export const flaky = (failures: Error[]) =>
-  defineTool({
+  defineTool('FlakyArgs', {
     name: 'flaky',
-    description: 'fails first',
-    args: z.object({}),
     run: async () => {
       const failure = failures.shift()
       if (failure) throw failure

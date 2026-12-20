@@ -17,7 +17,7 @@ export const toCallKey = ({ name, args }: Pick<ToolCall, 'name' | 'args'>) => `$
 // Invalid args or an unknown tool stay as sent and fail when run.
 export function parseArgs<C>(call: ToolCall, registry: ToolRegistry<C>): ToolCall {
   const parsed = registry.get(call.name)?.args.safeParse(call.args)
-  return parsed?.success ? { ...call, args: parsed.data as Record<string, unknown> } : call
+  return parsed?.ok ? { ...call, args: parsed.value as Record<string, unknown> } : call
 }
 
 export function classifyCall<C>(call: ToolCall, registry: ToolRegistry<C>, state: HarnessState): CallKind {

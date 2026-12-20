@@ -1,9 +1,9 @@
 // A tool as the model sees it: name, description and JSON-schema args.
 
-import { z } from 'zod'
 import type { ToolSpec } from '../../types/messages.js'
+import type { ArgsSchema } from '../../types/schema.js'
 
-export const toToolSpec = ({ name, description, args }: { name: string; description: string; args: z.ZodObject }): ToolSpec => ({
+export const toToolSpec = ({ name, description, args }: { name: string; description: string; args: ArgsSchema<unknown> }): ToolSpec => ({
   type: 'function',
-  function: { name, description, parameters: z.toJSONSchema(args) }
+  function: { name, description, parameters: args.jsonSchema }
 })

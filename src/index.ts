@@ -5,7 +5,10 @@ export { DEFAULT_SETTINGS } from './config.js'
 
 // model
 export { createToolRegistry, type ToolFilter, type ToolRegistry } from './model/tools/registry.js'
-export { defineFunctionalTool, defineTool } from './model/tools/define.js'
+export { defineFunctionalTool, defineTool, toolkit, type DefineTool, type KeyedTool, type SchemaTool } from './model/tools/define.js'
+export { jsonSchemaArgs } from './schema/json.js'
+export { MissingSchemaError } from './schema/registry.js'
+export type { ArgsKey, ArgsRegistry } from './schema/index.js'
 export { BUILTIN_ENABLED, BUILTIN_NAMES, builtinTools } from './model/tools/builtins.js'
 export { toToolSpec } from './model/tools/spec.js'
 export { INITIAL_STATE, memoryStore, setBackup } from './model/store.js'

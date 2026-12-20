@@ -1,6 +1,6 @@
 // The built-in functional tools, built from the prompts and the caller's options.
 
-import { z } from 'zod'
+import { fromZod, z } from '../../schema/zod.js'
 import type { BuiltinOption, Prompts } from '../../types/config.js'
 import type { FunctionalRole, FunctionalTool } from '../../types/tools.js'
 import { defineFunctionalTool } from './define.js'
@@ -22,7 +22,7 @@ export const BUILTIN_ENABLED: Readonly<Record<FunctionalRole, boolean>> = {
 const ROLES = Object.keys(BUILTIN_NAMES) as FunctionalRole[]
 
 const argsOf = (role: FunctionalRole, prompts: Prompts) =>
-  role === 'finish' ? z.object({ reply: z.string().describe(prompts.args.reply) }) : z.object({})
+  fromZod<Record<string, unknown>>(role === 'finish' ? z.object({ reply: z.string().describe(prompts.args.reply) }) : z.object({}))
 
 const resolve = (option: BuiltinOption | undefined, role: FunctionalRole) =>
   typeof option === 'object' ? { enabled: option.enabled ?? true, ...option } : { enabled: option ?? BUILTIN_ENABLED[role] }

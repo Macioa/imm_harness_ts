@@ -42,7 +42,13 @@ export function resolveSettings({ loop = {}, reply = {}, retry = {}, memory = {}
 export function resolveRegistry<C>(tools: HarnessConfig<C>['tools'] = [], prompts: Prompts, builtins: HarnessConfig<C>['builtins']): ToolRegistry<C> {
   const registry = isToolRegistry(tools) ? tools : createToolRegistry<C>(tools)
   const missing = builtinTools(prompts, builtins).filter(({ role }) => !registry.tools.some(t => t.kind === 'functional' && t.role === role))
-  return registry.register(...missing)
+  return assertSchemas(registry.register(...missing))
+}
+
+// Reads every tool's schema and description now, so a missing generated schema fails at startup, not mid-run.
+function assertSchemas<C>(registry: ToolRegistry<C>): ToolRegistry<C> {
+  for (const tool of registry.list()) void [tool.args.jsonSchema, tool.description]
+  return registry
 }
 
 export { resolvePrompts }

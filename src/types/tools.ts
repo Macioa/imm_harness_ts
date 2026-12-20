@@ -1,7 +1,7 @@
 // Tools: functional tools steer the loop, data tools run and return a result.
 
-import type { z } from 'zod'
 import type { ReportNetworkError } from './errors.js'
+import type { ArgsSchema } from './schema.js'
 import type { HarnessState } from './state.js'
 
 //   finish               ends the loop; its `reply` arg is the final reply
@@ -18,19 +18,19 @@ export type ToolContext<C = unknown> = {
   readonly app: C
 }
 
-type ToolBase<A extends z.ZodObject> = {
+type ToolBase<T> = {
   readonly name: string
   readonly description: string
-  readonly args: A
+  readonly args: ArgsSchema<T>
   // A question the tool answers, e.g. for a greeting.
   readonly examplePrompt?: string
 }
 
-export type FunctionalTool = ToolBase<z.ZodObject> & { readonly kind: 'functional'; readonly role: FunctionalRole }
+export type FunctionalTool = ToolBase<Record<string, unknown>> & { readonly kind: 'functional'; readonly role: FunctionalRole }
 
-export type DataTool<A extends z.ZodObject = z.ZodObject, C = unknown> = ToolBase<A> & {
+export type DataTool<T = any, C = unknown> = ToolBase<T> & {
   readonly kind: 'data'
-  run(args: z.infer<A>, ctx: ToolContext<C>): Promise<unknown>
+  run(args: T, ctx: ToolContext<C>): Promise<unknown>
 }
 
-export type Tool<C = unknown> = FunctionalTool | DataTool<z.ZodObject, C>
+export type Tool<C = unknown> = FunctionalTool | DataTool<any, C>
