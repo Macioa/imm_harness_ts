@@ -2,7 +2,8 @@
 // through env.store, and the call state is threaded through return values.
 
 import type { FailureRule, Prompts } from '../types/config.js'
-import type { ModelConnection, RateLimiter } from '../types/connection.js'
+import type { ModelConnection, RateLimiter, ResolvedRetryPolicy } from '../types/connection.js'
+import type { AnyJudge } from '../types/judge.js'
 import type { ReportNetworkError } from '../types/errors.js'
 import type { HarnessEvents } from '../types/events.js'
 import type { ToolChoice } from '../types/messages.js'
@@ -14,6 +15,7 @@ export type Settings = {
   readonly toolChoice: ToolChoice
   readonly finalToolChoice: ToolChoice
   readonly replyRetries: number
+  // 1.x shorthands; resolveRetryPolicies turns them into each connection's policy.
   readonly retries: number
   readonly backupRetries: number
   readonly unavailableWaitMs: number
@@ -25,6 +27,9 @@ export type Settings = {
 
 export type RunEnv<C = unknown> = {
   readonly connections: readonly ModelConnection[]
+  // By connection index.
+  readonly retryPolicies: readonly ResolvedRetryPolicy[]
+  readonly judges: readonly AnyJudge[]
   readonly registry: ToolRegistry<C>
   readonly prompts: Prompts
   readonly settings: Settings

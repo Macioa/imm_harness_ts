@@ -31,5 +31,11 @@ export { toCallKey } from './controller/toolCalls.js'
 export { classifyError, isModelError, ModelError } from './connections/errors.js'
 export { defaultResponseKind, httpConnection, type FailedResponse, type HttpConnectionOptions, type TaggedError } from './connections/http.js'
 export { slidingWindow, slotsFreeAt, type SlidingWindowOptions } from './connections/slidingWindow.js'
+export { httpJudge, type HttpJudgeOptions } from './connections/judge.js'
+
+// judges
+export { defineJudge } from './model/judge.js'
+export { awaits, judgeStep, type JudgeStep } from './controller/judge.js'
+export { resolveRetryPolicies } from './config.js'
 
 export type * from './types/index.js'

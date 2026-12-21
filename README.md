@@ -82,7 +82,10 @@ const harness = createHarness({
   toolContext: async () => ({ apiKey: await getApiKey() }), // typed as ctx.app
   prompts: { system: SYSTEM_PROMPT, offTopicReply: 'I can only help with weather.' },
   loop: { maxToolCalls: 9 },
-  retry: { count: 2, unavailableWaitMs: 30_000 },
+  retry: {
+    primary: { retries: 2 }, // waits: none after a timeout, 30 s after anything else
+    backup: { retries: 2, cooldownMs: ({ attempt }) => attempt * 5_000, on: ['rate_limited', 'timeout'] },
+  },
   memory: { limit: 3 },
   rateLimiter: slidingWindow({ limit: 10, windowMs: 60_000, freeSlots: 2, lockMs: 30_000 }),
   isFatalToolError: e => e instanceof ServiceDownError,
@@ -100,8 +103,54 @@ harness.setBackup(true) // every call to the backup; ends any cooldown at once
 const mine: ModelConnection = {
   name: 'my-provider',
   async call(request, { signal, reportNetworkError }) { /* … */ return { message, text, toolCalls, model } },
-  classify: error => (error.status === 529 ? 'unavailable' : 'fatal'), // timeout | unavailable | usage_limit | fatal
+  classify: error => (error.status === 529 ? 'unavailable' : 'fatal'), // timeout | unavailable | rate_limited | usage_limit | fatal
+  retry: { retries: 3, cooldownMs: 2_000 }, // its own policy wins over retry.primary / retry.backup
 }
+```
+
+### Judges
+
+A judge grades each finished run. You choose what it grades (`toCase`), what it reports (`output`), and what a
+failing verdict does (`onFail`): answer the prompt again, report it, or both. A judge's own error never fails a run.
+
+```ts
+import { defineJudge, httpJudge } from 'imm_harness_ts'
+
+const grader = defineJudge<Case, Verdict, Score>({
+  name: 'grader',
+  when: run => run.reply.length > 0 && Math.random() < 0.5, // which runs; default all
+  toCase: ({ prompt, reply, state }) => ({ prompt, answer: reply, toolResults: state.run.toolCalls }),
+  judge: httpJudge({ url: '/api/judge' }), // or any (case, { signal }) => Verdict
+  passed: v => v.pass, // default: always passes
+  output: v => ({ score: v.score }), // default: the verdict
+  mode: 'background', // or 'await' (implied by retry)
+  timeoutMs: 20_000,
+  onVerdict: score => metrics.record(score),
+  onFail: {
+    retry: { attempts: 1, cooldownMs: 0 }, // answer again from a fresh loop; the last answer stands
+    report: ({ output, case: c, attempt, final }) => alert(c, output),
+  },
+  onError: error => console.warn(error),
+})
+
+createHarness({ connections, judges: [grader], events: { onVerdict } })
+```
+
+On the server, `createJudgeHandler` grades a posted case and always answers 200, `{ judged, passed, output }`:
+
+```ts
+import { createJudgeHandler } from 'imm_harness_ts/server'
+
+export default createJudgeHandler({
+  parse: body => asCase(body), // throw to refuse
+  grade: (c, signal) => callGraderModel(c, signal),
+  passed: v => v.pass,
+  output: v => v,
+  onFail: { report: ({ case: c, verdict }) => alert(c, verdict) },
+  skip: error => (error instanceof RateLimited ? 'rate_limited' : undefined), // quiet skip
+  onError: error => console.warn(error),
+  settle: () => flushTelemetry(),
+})
 ```
 
 ## Server
@@ -136,8 +185,9 @@ export default createChatHandler({
 | Result cache `tool(args)`: refuse a repeat that succeeded, rerun a failed one | built in |
 | Prompt reduction | `prompt.reduce` |
 | Memory of the last N exchanges | `memory.limit` (3) |
-| Retry on timeout or unavailable, wait on unavailable | `retry.count` (2), `retry.unavailableWaitMs` |
-| Backup LLM chain, moved forward for the rest of the run | `connections[1..]`, `retry.backupCount` |
+| Retry with cooldown, per kind (timeout, unavailable, rate_limited) | `retry.primary`, `retry.backup`, a connection's `retry` (2 / 0 retries; 30 s wait except after a timeout) |
+| Backup LLM chain, moved forward for the rest of the run | `connections[1..]` |
+| Judges: grade each run, shaped output, retry and/or report on fail | `judges`, `defineJudge`, `httpJudge`, `createJudgeHandler`, `onVerdict` |
 | Manual backup switch | `harness.setBackup()` |
 | Rate window with cooldown, lock on usage limit | `rateLimiter` |
 | Fixed replies for known failures | `failures`, `isFatalToolError` |
@@ -152,16 +202,23 @@ src/
   types/        data types and ports (ModelConnection, RateLimiter, Store)
   model/        immutable state + pure reducers, tool registry
   view/         messages, prompts, reply check, events
-  controller/   pure decisions (decide.ts) + effects: run, loop, tools, reply, context
+  controller/   pure decisions (decide.ts) + effects: run, loop, tools, reply, context, judge
     call/       model call pipeline: rate gate → call → log → retry/fallback
-  connections/  http connection, errors, sliding window
+  connections/  http connection, http judge, errors, sliding window
   schema/       ArgsSchema from zod, the args registry (imm_harness_ts/schema, for generated files)
   gen/          the generator: scan, read types + JSDoc, ts-to-zod, emit (imm_harness_ts/gen)
   cli/          imm-harness gen [--watch | --check]
   plugin/       bundler plugin over unplugin (imm_harness_ts/plugin)
-  server/       createChatHandler (imm_harness_ts/server)
+  server/       createChatHandler, createJudgeHandler (imm_harness_ts/server)
   langchain/    langchainAdapter (imm_harness_ts/langchain)
 ```
+
+## Upgrading to 2.1
+
+- `retry.count`, `retry.backupCount` and `retry.unavailableWaitMs` still work; `retry.primary` / `retry.backup` (and a
+  connection's own `retry`) set retries, cooldown and retried kinds per connection.
+- New error kind `rate_limited`, retried by default. `httpConnection` now classes a 429 from a connection outside the
+  rate window as `rate_limited` (it was `fatal`), so it is retried.
 
 ## Upgrading from 1.x
 

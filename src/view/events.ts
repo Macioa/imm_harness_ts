@@ -2,7 +2,7 @@
 
 import type { HarnessEvents } from '../types/events.js'
 
-const NAMES = ['onCooldown', 'onFallback', 'onModelCall', 'onNetworkError', 'onToolCall', 'onUsageLimit', 'onComplete', 'onUndelivered'] as const
+const NAMES = ['onCooldown', 'onFallback', 'onModelCall', 'onNetworkError', 'onToolCall', 'onUsageLimit', 'onComplete', 'onVerdict', 'onUndelivered'] as const
 
 export function mergeEvents(...sources: (Partial<HarnessEvents> | undefined)[]): HarnessEvents {
   const pick = <K extends keyof HarnessEvents>(name: K) => {

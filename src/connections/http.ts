@@ -31,7 +31,7 @@ const GATEWAY_TIMEOUT = 504
 const TIMED_OUT = /TimeoutError|timed out/i
 
 export function defaultResponseKind({ status, body, text, rateLimited }: FailedResponse): ErrorKind {
-  if (status === USAGE_LIMIT) return rateLimited ? 'usage_limit' : 'fatal'
+  if (status === USAGE_LIMIT) return rateLimited ? 'usage_limit' : 'rate_limited'
   if (status === UNAVAILABLE) return 'unavailable'
   const timeout = body.source ? body.timeout : status === GATEWAY_TIMEOUT || TIMED_OUT.test(text)
   return timeout ? 'timeout' : 'fatal'

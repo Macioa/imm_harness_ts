@@ -1,6 +1,7 @@
 // Everything a harness can be configured with. Only `connections` is required.
 
-import type { ModelConnection, RateLimiter } from './connection.js'
+import type { ModelConnection, RateLimiter, RetryPolicy } from './connection.js'
+import type { AnyJudge } from './judge.js'
 import type { HarnessEvents } from './events.js'
 import type { ToolChoice } from './messages.js'
 import type { HarnessState, Store } from './state.js'
@@ -44,8 +45,15 @@ export type HarnessConfig<C = unknown> = {
   readonly loop?: { readonly maxToolCalls?: number; readonly toolChoice?: ToolChoice; readonly finalToolChoice?: ToolChoice }
   // validate: the final reply as it can stand, or null if unusable.
   readonly reply?: { readonly validate?: (text: unknown) => string | null; readonly retries?: number }
-  // count: retries on the primary. backupCount: retries on each backup. Then the next connection.
-  readonly retry?: { readonly count?: number; readonly backupCount?: number; readonly unavailableWaitMs?: number }
+  // primary / backup: how failed calls are retried on the first connection / on each backup (a connection's own
+  // retry wins). count, backupCount and unavailableWaitMs are the 1.x shorthands they default from.
+  readonly retry?: {
+    readonly primary?: RetryPolicy
+    readonly backup?: RetryPolicy
+    readonly count?: number
+    readonly backupCount?: number
+    readonly unavailableWaitMs?: number
+  }
   readonly memory?: { readonly limit?: number }
   // reduce: have the model rewrite the prompt before the loop.
   readonly prompt?: { readonly reduce?: boolean }
@@ -56,6 +64,8 @@ export type HarnessConfig<C = unknown> = {
   // A tool error that aborts the run (after it is recorded) instead of going back to the model.
   readonly isFatalToolError?: (error: unknown) => boolean
   readonly failures?: readonly FailureRule[]
+  // Graders of each finished run (types/judge.ts), in order.
+  readonly judges?: readonly AnyJudge[]
   readonly events?: Partial<HarnessEvents>
 }
 

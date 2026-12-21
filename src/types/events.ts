@@ -13,6 +13,8 @@ export type HarnessEvents = {
   onToolCall(call: { key: string; record: ToolCallRecord }): void
   onUsageLimit(error: unknown): void
   onComplete(run: { prompt: string; reply: string; state: HarnessState }): void
+  // A judge's verdict, as its output. attempt: which answer it graded (0 for the first).
+  onVerdict(verdict: { judge: string; output: unknown; passed: boolean; attempt: number }): void
   // A run that produced no reply: empty, a handled failure, or an error.
   onUndelivered(run: { prompt: string; reason: string; error?: unknown }): void
 }

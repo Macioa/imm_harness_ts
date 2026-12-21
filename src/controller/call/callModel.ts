@@ -17,7 +17,8 @@ function log(env: RunEnv, start: ModelCallStart, outcome: ModelCallOutcome) {
   env.events.onModelCall(record)
 }
 
-export async function callModel(request: ModelRequest, env: RunEnv, state: CallState, retriesLeft = env.settings.retries): Promise<CallResult> {
+// attempt: retries already made on this connection.
+export async function callModel(request: ModelRequest, env: RunEnv, state: CallState, attempt = 0): Promise<CallResult> {
   if (env.connections[activeConnection(state, backupForced(env))]?.rateLimited) await rateGate(env)
   const index = activeConnection(state, backupForced(env))
   const connection = env.connections[index]
@@ -38,16 +39,20 @@ export async function callModel(request: ModelRequest, env: RunEnv, state: CallS
     markKind(error, kind)
     const next = env.connections[index + 1]
     const locked = Boolean(connection.rateLimited && env.rateLimiter?.isLocked?.(Date.now()))
-    switch (failureStep({ kind, retriesLeft, hasNext: Boolean(next), aborted: env.signal.aborted, locked })) {
+    const policy = env.retryPolicies[index]!
+    const facts = { kind, retriesLeft: policy.retries - attempt, retryable: policy.on.has(kind), hasNext: Boolean(next), aborted: env.signal.aborted, locked }
+    switch (failureStep(facts)) {
       case 'throw':
         throw error
-      case 'retry':
-        if (kind === 'unavailable') await cooldown(env.settings.unavailableWaitMs, env)
-        return callModel(request, env, { connection: index }, retriesLeft - 1)
+      case 'retry': {
+        const ms = policy.cooldownMs({ attempt: attempt + 1, kind, error, connection: connection.name })
+        if (ms > 0) await cooldown(ms, env, index === 0)
+        return callModel(request, env, { connection: index }, attempt + 1)
+      }
       case 'fallback':
         env.events.onCooldown(false)
         env.events.onFallback({ from: connection.name, to: next!.name })
-        return callModel(request, env, { connection: index + 1 }, env.settings.backupRetries)
+        return callModel(request, env, { connection: index + 1 })
     }
   }
 }

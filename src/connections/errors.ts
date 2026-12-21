@@ -25,7 +25,7 @@ export function classifyError(error: unknown): ErrorKind {
   return 'fatal'
 }
 
-export const RETRYABLE: ReadonlySet<ErrorKind> = new Set(['timeout', 'unavailable'])
+export const RETRYABLE: ReadonlySet<ErrorKind> = new Set(['timeout', 'unavailable', 'rate_limited'])
 
 // The kind each failed call was classified as, keyed by the error itself, so a connection's own error classes reach
 // the caller unchanged.
