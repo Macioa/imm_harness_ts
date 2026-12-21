@@ -26,8 +26,8 @@ export type Harness<C = unknown> = {
 export function createHarness<C = unknown>(config: HarnessConfig<C>): Harness<C> {
   if (!config.connections.length) throw new Error('createHarness: at least one connection is required')
   const prompts = resolvePrompts(config.prompts)
-  const settings = resolveSettings(config as HarnessConfig<never>)
-  const retryPolicies = resolveRetryPolicies(config as HarnessConfig<never>)
+  const settings = resolveSettings(config)
+  const retryPolicies = resolveRetryPolicies(config)
   const registry = resolveRegistry(config.tools, prompts, config.builtins)
   const store = config.store ?? memoryStore()
   const toolContext = config.toolContext ?? (() => undefined as C)

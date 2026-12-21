@@ -23,7 +23,7 @@ export const DEFAULT_SETTINGS: Settings = {
   networkErrorLog: 100
 }
 
-export function resolveSettings({ loop = {}, reply = {}, retry = {}, memory = {}, prompt = {}, logs = {} }: HarnessConfig<never>): Settings {
+export function resolveSettings<C>({ loop = {}, reply = {}, retry = {}, memory = {}, prompt = {}, logs = {} }: HarnessConfig<C>): Settings {
   const d = DEFAULT_SETTINGS
   return {
     maxToolCalls: loop.maxToolCalls ?? d.maxToolCalls,
@@ -57,7 +57,7 @@ export { resolvePrompts }
 
 // Each connection's retry policy: its own, else the config's primary (first) or backup (the rest), over the 1.x
 // shorthands. The default wait: none after a timeout, unavailableWaitMs after anything else.
-export function resolveRetryPolicies({ connections, retry = {} }: HarnessConfig<never>): readonly ResolvedRetryPolicy[] {
+export function resolveRetryPolicies<C>({ connections, retry = {} }: HarnessConfig<C>): readonly ResolvedRetryPolicy[] {
   const settings = resolveSettings({ connections, retry })
   const wait = ({ kind }: RetryAttempt) => (kind === 'timeout' ? 0 : settings.unavailableWaitMs)
   return connections.map((connection, index) => {
