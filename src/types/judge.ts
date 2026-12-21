@@ -16,12 +16,20 @@ export type JudgeFailure<Case = JudgedRun, Verdict = unknown, Output = Verdict> 
   readonly final: boolean
 }
 
+// What a judge endpoint (createJudgeHandler) answers: always 200; judged false when it couldn't grade.
+export type JudgeResponse<Output = unknown> =
+  | { readonly judged: true; readonly passed: boolean; readonly output: Output }
+  | { readonly judged: false; readonly skipped?: string }
+
+// A callback's result: awaited when it is a promise, and its failure kept away from the run.
+export type Callback = void | Promise<void>
+
 export type JudgeOnFail<Case = JudgedRun, Verdict = unknown, Output = Verdict> = {
   // Answer the prompt again from a fresh loop, up to attempts more times, waiting cooldownMs before each. Implies
   // mode 'await'.
   readonly retry?: { readonly attempts: number; readonly cooldownMs?: number }
   // Telemetry for each failing verdict (an alert, a log line, a span attribute).
-  readonly report?: (failure: JudgeFailure<Case, Verdict, Output>) => void
+  readonly report?: (failure: JudgeFailure<Case, Verdict, Output>) => Callback
 }
 
 export type Judge<Case = JudgedRun, Verdict = unknown, Output = Verdict> = {
@@ -39,10 +47,10 @@ export type Judge<Case = JudgedRun, Verdict = unknown, Output = Verdict> = {
   readonly mode?: 'background' | 'await'
   // Cap on one judgement; a judge that times out counts as an error, never a fail.
   readonly timeoutMs?: number
-  readonly onVerdict?: (output: Output, c: Case) => void
+  readonly onVerdict?: (output: Output, c: Case) => Callback
   readonly onFail?: JudgeOnFail<Case, Verdict, Output>
   // The judge itself failed (threw, timed out). The reply stands.
-  readonly onError?: (error: unknown, c: Case) => void
+  readonly onError?: (error: unknown, c: Case) => Callback
 }
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any

@@ -136,7 +136,11 @@ const grader = defineJudge<Case, Verdict, Score>({
 createHarness({ connections, judges: [grader], events: { onVerdict } })
 ```
 
-On the server, `createJudgeHandler` grades a posted case and always answers 200, `{ judged, passed, output }`:
+Callbacks may be async; one that throws never changes the outcome. Stopping a run stops its awaited judges. When
+several judges ask for another answer, the longest cooldown is waited, and each judge counts its own attempts.
+
+On the server, `createJudgeHandler` grades a posted case and always answers 200 with a `JudgeResponse<Output>`
+(`{ judged, passed, output }`); `onFail.report` gets the same `JudgeFailure` shape as a client judge's:
 
 ```ts
 import { createJudgeHandler } from 'imm_harness_ts/server'
@@ -169,6 +173,8 @@ export default createChatHandler({
   defaultAdapter: 'primary',
   timeoutMs: 20_000,
   admit: async (req, adapter, signal) => (await verify(req, signal)) ? undefined : new Response(null, { status: 401 }),
+  select: (body, req) => body.provider, // which adapter; default body.provider, then defaultAdapter
+  formatError: ({ message, source, status, timeout }) => Response.json({ error: message, source, timeout }, { status }), // the default
 })
 ```
 
@@ -217,6 +223,8 @@ src/
 
 - `retry.count`, `retry.backupCount` and `retry.unavailableWaitMs` still work; `retry.primary` / `retry.backup` (and a
   connection's own `retry`) set retries, cooldown and retried kinds per connection.
+- Policies are by position: the first connection gets `retry.primary`, every other `retry.backup`; give one backup its
+  own policy with its `retry`.
 - New error kind `rate_limited`, retried by default. `httpConnection` now classes a 429 from a connection outside the
   rate window as `rate_limited` (it was `fatal`), so it is retried.
 

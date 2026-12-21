@@ -1,7 +1,7 @@
 // httpJudge: a judge function that posts the case to a judge endpoint (such as createJudgeHandler) and reads its
 // verdict from the response.
 
-import type { JudgeResponse } from '../server/judge.js'
+import type { JudgeResponse } from '../types/judge.js'
 
 export type HttpJudgeOptions<Verdict> = {
   readonly url: string | URL
@@ -9,11 +9,15 @@ export type HttpJudgeOptions<Verdict> = {
   readonly fetch?: typeof fetch
   // Lets the request outlive a closing page; default true.
   readonly keepalive?: boolean
-  // The verdict from the response body; default the handler's output, or undefined when it didn't judge.
+  // The verdict from the response body; default the handler's output (a JudgeResponse<Verdict>), or undefined when
+  // it didn't judge.
   readonly read?: (body: unknown) => Verdict
 }
 
-const defaultRead = (body: unknown) => ((body as JudgeResponse | null)?.judged ? (body as { output: unknown }).output : undefined)
+function defaultRead<Verdict>(body: unknown): Verdict | undefined {
+  const response = body as JudgeResponse<Verdict> | null
+  return response?.judged ? response.output : undefined
+}
 
 export function httpJudge<Case, Verdict = unknown>(options: HttpJudgeOptions<Verdict>) {
   const { url, headers, keepalive = true, read = defaultRead as (body: unknown) => Verdict } = options

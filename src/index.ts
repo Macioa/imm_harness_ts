@@ -1,7 +1,8 @@
 // imm_harness_ts: a typed tool-loop harness with pluggable model connections.
 
 export { createHarness, type Harness } from './harness.js'
-export { DEFAULT_SETTINGS } from './config.js'
+export { DEFAULT_SETTINGS, resolveRetryPolicies } from './config.js'
+export type { Settings } from './controller/env.js'
 
 // model
 export { createToolRegistry, type ToolFilter, type ToolRegistry } from './model/tools/registry.js'
@@ -36,6 +37,5 @@ export { httpJudge, type HttpJudgeOptions } from './connections/judge.js'
 // judges
 export { defineJudge } from './model/judge.js'
 export { awaits, judgeStep, type JudgeStep } from './controller/judge.js'
-export { resolveRetryPolicies } from './config.js'
 
 export type * from './types/index.js'

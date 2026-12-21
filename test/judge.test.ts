@@ -82,6 +82,36 @@ describe('judges', () => {
     expect(onError).toHaveBeenCalled()
   })
 
+  it("a throwing callback is swallowed and doesn't cost the retry", async () => {
+    const onError = vi.fn()
+    const verdicts = [false, true]
+    const judge = defineJudge<JudgedRun, boolean>({
+      name: 'j',
+      judge: () => verdicts.shift()!,
+      passed: v => v,
+      onVerdict: () => { throw new Error('metrics down') },
+      onFail: { retry: { attempts: 1 }, report: () => Promise.reject(new Error('alerts down')) },
+      onError
+    })
+    const harness = createHarness({ connections: [fakeConnection('p', [finish('bad'), finish('good')]).connection], judges: [judge] })
+    expect(await harness.run('q')).toBe('good')
+    expect(onError).not.toHaveBeenCalled()
+  })
+
+  it('stopping the run stops an awaited judge', async () => {
+    const stop = new AbortController()
+    const onError = vi.fn()
+    const judge = defineJudge<JudgedRun, unknown>({
+      name: 'j',
+      mode: 'await',
+      judge: () => (setTimeout(() => stop.abort(), 5), new Promise(() => {})),
+      onError
+    })
+    const harness = createHarness({ connections: [fakeConnection('p', [finish('a')]).connection], judges: [judge] })
+    await harness.run('q', { signal: stop.signal }).catch(() => {})
+    expect(onError).toHaveBeenCalled()
+  })
+
   it('judgeStep is pure', () => {
     expect(judgeStep(true, 0, 2)).toBe('pass')
     expect(judgeStep(false, 1, 2)).toBe('retry')
@@ -107,7 +137,13 @@ describe('createJudgeHandler + httpJudge', () => {
   it('grades, reports a fail, and answers with the output', async () => {
     const report = vi.fn()
     expect(await post(handler({ onFail: { report } }), { answer: 'bad' })).toEqual({ judged: true, passed: false, output: { score: 10 } })
-    expect(report).toHaveBeenCalledWith({ case: { answer: 'bad' }, verdict: { pass: false, score: 10 }, output: { score: 10 } })
+    expect(report).toHaveBeenCalledWith({ judge: 'judge', case: { answer: 'bad' }, verdict: { pass: false, score: 10 }, output: { score: 10 }, attempt: 0, final: true })
+  })
+
+  it('caps the body in bytes', async () => {
+    const onError = vi.fn()
+    expect(await post(handler({ maxBytes: 20, onError }), { answer: 'ééééééééééé' })).toEqual({ judged: false })
+    expect(onError.mock.calls[0]![0]).toHaveProperty('message', 'judge: body too large')
   })
 
   it('soft fails: a refused case, a skip, settle always runs', async () => {
