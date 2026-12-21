@@ -11,7 +11,7 @@ import { mergeEvents } from './view/events.js'
 import { validateReply } from './view/reply.js'
 import type { RunEnv } from './controller/env.js'
 import { runHarness } from './controller/run.js'
-import { resolvePrompts, resolveRegistry, resolveSettings } from './config.js'
+import { resolvePrompts, resolveRegistry, resolveRetryPolicies, resolveSettings } from './config.js'
 
 export type Harness<C = unknown> = {
   run(prompt: string, options?: RunOptions): Promise<string>
@@ -26,7 +26,8 @@ export type Harness<C = unknown> = {
 export function createHarness<C = unknown>(config: HarnessConfig<C>): Harness<C> {
   if (!config.connections.length) throw new Error('createHarness: at least one connection is required')
   const prompts = resolvePrompts(config.prompts)
-  const settings = resolveSettings(config as HarnessConfig<never>)
+  const settings = resolveSettings(config)
+  const retryPolicies = resolveRetryPolicies(config)
   const registry = resolveRegistry(config.tools, prompts, config.builtins)
   const store = config.store ?? memoryStore()
   const toolContext = config.toolContext ?? (() => undefined as C)
@@ -41,6 +42,8 @@ export function createHarness<C = unknown>(config: HarnessConfig<C>): Harness<C>
     const merged = mergeEvents(config.events, events)
     return {
       connections: config.connections,
+      retryPolicies,
+      judges: config.judges ?? [],
       registry: tools ? registry.only(tools) : registry,
       prompts,
       settings,

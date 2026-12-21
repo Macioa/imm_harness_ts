@@ -12,6 +12,27 @@ export type ModelConnection = {
   call(request: ModelRequest, options: CallOptions): Promise<ModelReply>
   // How a failure is treated; defaults to classifyError (connections/errors.ts).
   classify?(error: unknown): ErrorKind
+  // How its failed calls are retried; overrides the config's retry.primary / retry.backup.
+  readonly retry?: RetryPolicy
+}
+
+// One retry of a failed call: which retry it is (1 for the first), why, and on which connection.
+export type RetryAttempt = { readonly attempt: number; readonly kind: ErrorKind; readonly error: unknown; readonly connection: string }
+
+// How a connection's failed calls are retried before the run moves to the next connection.
+export type RetryPolicy = {
+  // Retries on this connection; 0 moves straight on.
+  readonly retries?: number
+  // The wait before each retry, in ms: a number, or per attempt (backoff, per kind).
+  readonly cooldownMs?: number | ((attempt: RetryAttempt) => number)
+  // The kinds retried; default timeout, unavailable and rate_limited.
+  readonly on?: readonly ErrorKind[]
+}
+
+export type ResolvedRetryPolicy = {
+  readonly retries: number
+  readonly cooldownMs: (attempt: RetryAttempt) => number
+  readonly on: ReadonlySet<ErrorKind>
 }
 
 // A shared rate window. Before each call of a rate-limited connection the harness refreshes it, waits until

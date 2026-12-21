@@ -17,7 +17,7 @@ describe('httpConnection', () => {
 
   it.each([
     [429, {}, true, 'usage_limit'],
-    [429, {}, false, 'fatal'],
+    [429, {}, false, 'rate_limited'],
     [503, {}, false, 'unavailable'],
     [504, 'gateway', false, 'timeout'],
     [500, { error: 'x', source: 'g', timeout: true }, false, 'timeout'],

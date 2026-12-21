@@ -16,12 +16,19 @@ export type ServerAdapter = {
   status(error: unknown): number | undefined
 }
 
-// The request body: a ModelRequest plus the adapter to use.
+// The request body: a ModelRequest plus the adapter to use (read by the default select).
 export type ChatRequestBody = ModelRequest & { readonly provider?: string }
 
-export type ChatHandlerConfig = {
-  readonly adapters: Readonly<Record<string, ServerAdapter>>
-  readonly defaultAdapter: string
+// A failed call as the handler reports it; formatError turns it into the response.
+export type ChatError = { readonly message: string; readonly source: string; readonly status: number; readonly timeout: boolean }
+
+export type ChatHandlerConfig<K extends string = string> = {
+  readonly adapters: Readonly<Record<K, ServerAdapter>>
+  readonly defaultAdapter: NoInfer<K>
+  // Which adapter a request uses; default body.provider. Undefined falls back to defaultAdapter.
+  readonly select?: (body: ChatRequestBody, req: Request) => string | undefined
+  // The error response; default JSON { error, source, timeout } with the status (errorResponse).
+  readonly formatError?: (error: ChatError) => Response
   readonly timeoutMs?: number
   // Return a Response to refuse the call; throw for a failed admission.
   readonly admit?: (req: Request, adapter: ServerAdapter, signal: AbortSignal) => Promise<Response | undefined | void>

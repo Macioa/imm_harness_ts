@@ -1,6 +1,8 @@
 // Config resolution: every default in one place, as plain data.
 
 import type { HarnessConfig } from './types/config.js'
+import type { ErrorKind, ResolvedRetryPolicy, RetryAttempt, RetryPolicy } from './types/index.js'
+import { RETRYABLE } from './connections/errors.js'
 import type { Settings } from './controller/env.js'
 import { builtinTools } from './model/tools/builtins.js'
 import { createToolRegistry, isToolRegistry, type ToolRegistry } from './model/tools/registry.js'
@@ -21,7 +23,7 @@ export const DEFAULT_SETTINGS: Settings = {
   networkErrorLog: 100
 }
 
-export function resolveSettings({ loop = {}, reply = {}, retry = {}, memory = {}, prompt = {}, logs = {} }: HarnessConfig<never>): Settings {
+export function resolveSettings<C>({ loop = {}, reply = {}, retry = {}, memory = {}, prompt = {}, logs = {} }: HarnessConfig<C>): Settings {
   const d = DEFAULT_SETTINGS
   return {
     maxToolCalls: loop.maxToolCalls ?? d.maxToolCalls,
@@ -52,3 +54,20 @@ function assertSchemas<C>(registry: ToolRegistry<C>): ToolRegistry<C> {
 }
 
 export { resolvePrompts }
+
+// Each connection's retry policy: its own, else the config's primary (first) or backup (the rest), over the 1.x
+// shorthands. The default wait: none after a timeout, unavailableWaitMs after anything else.
+export function resolveRetryPolicies<C>({ connections, retry = {} }: HarnessConfig<C>): readonly ResolvedRetryPolicy[] {
+  const settings = resolveSettings({ connections, retry })
+  const wait = ({ kind }: RetryAttempt) => (kind === 'timeout' ? 0 : settings.unavailableWaitMs)
+  return connections.map((connection, index) => {
+    const primary = index === 0
+    const policy: RetryPolicy = connection.retry ?? (primary ? retry.primary : retry.backup) ?? {}
+    const cooldownMs = policy.cooldownMs ?? wait
+    return {
+      retries: policy.retries ?? (primary ? settings.retries : settings.backupRetries),
+      cooldownMs: typeof cooldownMs === 'number' ? () => cooldownMs : cooldownMs,
+      on: new Set<ErrorKind>(policy.on ?? RETRYABLE)
+    }
+  })
+}

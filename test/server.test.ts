@@ -50,4 +50,19 @@ describe('createChatHandler', () => {
     const handler = createChatHandler({ adapters: { fake: adapter(async () => reply()) }, defaultAdapter: 'fake', admit: async () => new Response('no', { status: 401 }) })
     expect((await handler(post({ messages: [] }))).status).toBe(401)
   })
+
+  it('select picks the adapter; formatError shapes errors; defaultAdapter is typed to the adapter keys', async () => {
+    const handler = createChatHandler({
+      adapters: { a: adapter(async () => reply([], 'from a')), b: adapter(async () => { throw new Error('b down') }) },
+      defaultAdapter: 'a',
+      select: (_, req) => req.headers.get('x-model') ?? undefined,
+      formatError: ({ message, status }) => Response.json({ problem: message }, { status: status === 500 ? 502 : status })
+    })
+    const viaHeader = new Request('http://x/api/chat', { method: 'POST', headers: { 'x-model': 'b' }, body: JSON.stringify({ messages: [] }) })
+    const res = await handler(viaHeader)
+    expect([res.status, await res.json()]).toEqual([502, { problem: 'b down' }])
+    expect(await (await handler(post({ messages: [] }))).json()).toMatchObject({ text: 'from a' })
+    // @ts-expect-error defaultAdapter must be one of the adapter keys
+    createChatHandler({ adapters: { a: adapter(async () => reply()) }, defaultAdapter: 'nope' })
+  })
 })

@@ -1,9 +1,12 @@
 // How a failed model call is treated.
 //   timeout      retried, then the run moves to the next connection
 //   unavailable  overloaded provider: waited out, retried, then the next connection
+//   rate_limited the provider refused this call for now (not the shared window): waited out, retried, then the
+//                next connection
 //   usage_limit  the run fails; the rate limiter is locked
 //   fatal        the run fails
-export type ErrorKind = 'timeout' | 'unavailable' | 'usage_limit' | 'fatal'
+// Which kinds are retried, and how long each waits, is the connection's RetryPolicy.
+export type ErrorKind = 'timeout' | 'unavailable' | 'rate_limited' | 'usage_limit' | 'fatal'
 
 export type NetworkErrorKind = 'timeout' | 'http' | 'network' | 'parse'
 

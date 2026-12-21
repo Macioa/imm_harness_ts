@@ -1,3 +1,5 @@
 export { createChatHandler, selectAdapter } from './handler.js'
 export { errorResponse, providerStatus, STATUS, timedOut } from './responses.js'
-export type { ChatHandlerConfig, ChatRequestBody, ServerAdapter } from './types.js'
+export type { ChatError, ChatHandlerConfig, ChatRequestBody, ServerAdapter } from './types.js'
+export { createJudgeHandler, type JudgeHandlerConfig } from './judge.js'
+export type { JudgeResponse } from '../types/judge.js'
